@@ -321,7 +321,66 @@ function saveSettings() {
   db.s.tray = Math.max(1, Math.round(num("st")) || 30);
   save(); go("home");
 }
-function bac
+function backup() {
+  closeMenu();
+  var b = new Blob([JSON.stringify(db)], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(b);
+  a.download = "my-farm-backup-" + today() + ".json";
+  a.click();
+}
+function restore(e) {
+  closeMenu();
+  var f = e.target.files[0];
+  if (!f) return;
+  if (!confirm("This replaces the records in this app with the backup. Continue?")) return;
+  var r = new FileReader();
+  r.onload = function () {
+    try {
+      var d = JSON.parse(r.result);
+      if (!d.r) throw 0;
+      localStorage.setItem(KEY, JSON.stringify(d));
+      db = load(); render(); alert("Backup restored.");
+    } catch (x) { alert("That file is not a My farm backup."); }
+  };
+  r.readAsText(f);
+  e.target.value = "";
+}
+function wipe() {
+  closeMenu();
+  if (confirm("Delete ALL records in this app?") && confirm("Really delete everything? This cannot be undone.")) {
+    db = { r: [], s: db.s }; save(); render();
+  }
+}
+function installApp() {
+  closeMenu();
+  if (window.matchMedia && matchMedia("(display-mode: standalone)").matches) { alert("This app is already installed."); return; }
+  if (dp) { dp.prompt(); dp = null; return; }
+  alert("In Chrome, tap the three dots at the top right, then Install app (or Add to Home screen).");
+}
+function toggleMenu() { var m = $("menu"); m.style.display = m.style.display === "block" ? "none" : "block"; }
+function closeMenu() { $("menu").style.display = "none"; }
+
+var TABS = [["home", "🏠", "Home"], ["flock", "🐔", "Flock"], ["eggs", "🥚", "Eggs"], ["money", "💰", "Money"], ["health", "💉", "Health"], ["history", "📒", "History"]];
+function go(t) { tab = t; closeMenu(); render(); window.scrollTo(0, 0); }
+function render() {
+  $("hd").textContent = db.s.name;
+  document.title = db.s.name;
+  $("view").innerHTML = views[tab]();
+  $("nav").innerHTML = TABS.map(function (t) {
+    return '<button class="' + (t[0] === tab ? "on" : "") + '" onclick="go(\'' + t[0] + '\')"><span>' + t[1] + "</span>" + t[2] + "</button>";
+  }).join("");
+  if (tab === "eggs") pv();
+}
+
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); dp = e; });
+document.addEventListener("click", function (e) { if (!e.target.closest("#menu,#mb")) closeMenu(); });
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+try { if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js"); } catch (e) {}
+render();
+</script>
+</body>
+</html>
   
   
   
