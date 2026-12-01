@@ -1,31 +1,326 @@
-!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Layers Farm</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b45309">
+<link rel="manifest" href="manifest.json">
+<title>My farm</title>
+<style>
+:root{--ink:#2b1d12;--paper:#fbf6ea;--rust:#b45309;--leaf:#3f7d3a;--yolk:#f5b82e;--line:#e4d8bd;--muted:#7a6a55;--red:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;padding-bottom:84px}
+h1,h2{font-family:Georgia,serif;margin:0}
+header{position:relative;display:flex;justify-content:space-between;align-items:center;background:var(--rust);color:#fff;padding:12px 8px 12px 16px;padding-top:max(12px,env(safe-area-inset-top))}
+header h1{font-size:24px}
+header span{font-size:14px;opacity:.85}
+.mb{background:none;border:0;color:#fff;font-size:28px;line-height:1;padding:6px 12px}
+.menu{display:none;position:absolute;right:10px;top:calc(100% - 4px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.2);min-width:220px;z-index:5;overflow:hidden}
+.menu button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 16px;font-size:16px;color:var(--ink)}
+main{padding:16px;max-width:560px;margin:0 auto}
+h2{font-size:20px;margin:6px 0 12px}
+h3{font-size:16px;margin:26px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.big{font:700 56px/1 Georgia,serif;margin:4px 0 8px;color:var(--rust)}
+.big small{font:500 16px system-ui,sans-serif;color:var(--muted);margin-left:6px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:14px}
+.bar i{display:block;height:100%;background:var(--yolk)}
+.r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.r b{text-align:right}
+.pos{color:var(--leaf)}.neg{color:var(--red)}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
+input,select{width:100%;padding:11px;font-size:17px;border:1px solid #cdbf9f;border-radius:8px;background:#fff;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{margin-top:16px;width:100%;padding:13px;font-size:17px;font-weight:600;background:var(--rust);color:#fff;border:0;border-radius:8px}
+.btn.alt{background:#fff;color:var(--rust);border:1px solid var(--rust);margin-top:10px}
+.pv{background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 12px;margin-top:14px}
+.pv .r:last-child{border:0}
+.note{color:var(--muted);font-size:14px;margin:8px 0 0}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+li div{min-width:0}li .m{display:block;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.x{border:0;background:none;color:var(--muted);font-size:24px;padding:0 10px;line-height:1}
+.day{margin:22px 0 4px;font:700 17px Georgia,serif}
+.warn{background:#fff1d6;border-left:4px solid var(--yolk);padding:8px 12px;margin-bottom:8px;border-radius:4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.warn button{border:1px solid var(--rust);background:#fff;color:var(--rust);border-radius:6px;padding:6px 10px}
+.empty{color:var(--muted);padding:10px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:8px 0;font-size:11px;color:var(--muted)}
+nav button span{display:block;font-size:21px}
+nav button.on{color:var(--rust);font-weight:700}
+</style>
 </head>
-    <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#b45309">
 <body>
-  <h1>Layers Farm</h1>
+<header>
+  <div><h1 id="hd">My farm</h1><span>Layers record book</span></div>
+  <button class="mb" id="mb" onclick="toggleMenu()" aria-label="Menu">&#8942;</button>
+  <div class="menu" id="menu">
+    <button onclick="go('settings')">Settings</button>
+    <button onclick="backup()">Save backup file</button>
+    <button onclick="$('rf').click()">Restore from backup</button>
+    <button onclick="installApp()">Install app</button>
+    <button onclick="go('help')">Help</button>
+    <button onclick="wipe()" style="color:var(--red);border:0">Delete all records</button>
+  </div>
+</header>
+<main id="view"></main>
+<nav id="nav"></nav>
+<input type="file" id="rf" accept=".json,application/json" style="display:none" onchange="restore(event)">
+<script>
+var KEY = "myfarm.v1";
+var tab = "home", hf = "all", histAll = false, dp = null;
+var db = load();
 
-  <label>Birds yesterday</label>
-  <input type="number" id="birds">
+function load() {
+  var d = { r: [], s: {} };
+  try { var s = localStorage.getItem(KEY); if (s) d = JSON.parse(s); } catch (e) {}
+  d.r = d.r || [];
+  d.s = d.s || {};
+  d.s.cur = d.s.cur || "UGX";
+  d.s.tray = d.s.tray || 30;
+  d.s.name = d.s.name || "My farm";
+  return d;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch (e) { alert("Could not save on this phone. Check your storage."); }
+}
+function $(id) { return document.getElementById(id); }
+function p2(n) { return String(n).padStart(2, "0"); }
+function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+function today() { return ymd(new Date()); }
+function plus(d, n) { var t = new Date(d + "T00:00:00"); t.setDate(t.getDate() + n); return ymd(t); }
+function nice(d) { return new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function num(id) { return Number($(id).value) || 0; }
+function TR() { return db.s.tray || 30; }
+function money(n) { return db.s.cur + " " + Math.round(n).toLocaleString(); }
+function trays(n) {
+  n = Math.round(n);
+  if (n < 0) return "-" + trays(-n);
+  var T = TR(), t = Math.floor(n / T), e = n - t * T, a = [];
+  if (t > 0 || e === 0) a.push(t + (t === 1 ? " tray" : " trays"));
+  if (e > 0) a.push(e + (e === 1 ? " egg" : " eggs"));
+  return a.join(" and ");
+}
+function sum(a, f) { return a.reduce(function (t, x) { return t + (f(x) || 0); }, 0); }
+function ofType(t) {
+  return db.r.filter(function (x) { return x.t === t; })
+    .sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+}
+function birdsOn(d) {
+  var n = 0;
+  db.r.forEach(function (x) {
+    if (x.d <= d) { if (x.t === "stock") n += x.n; if (x.t === "loss") n -= x.n; }
+  });
+  return n;
+}
+function push(rec) { rec.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); db.r.push(rec); }
+function add(rec) { push(rec); save(); render(); }
+function del(id) {
+  if (!confirm("Delete this record?")) return;
+  var rec = db.r.filter(function (x) { return x.id === id; })[0];
+  db.r = db.r.filter(function (x) {
+    return x.id !== id && !(rec && rec.t === "egg" && x.t === "sale" && x.egg === rec.d);
+  });
+  save(); render();
+}
+function done(id) {
+  db.r.forEach(function (x) { if (x.id === id) x.next = ""; });
+  save(); render();
+}
+function row(a, b, cls) { return '<div class="r"><span>' + a + '</span><b class="' + (cls || "") + '">' + b + "</b></div>"; }
+function item(title, sub, id) {
+  return "<li><div><b>" + title + '</b><span class="m">' + sub + '</span></div><button class="x" onclick="del(\'' + id + '\')">&times;</button></li>';
+}
+function dateField(id) { return '<label>Date</label><input type="date" id="' + id + '" value="' + today() + '">'; }
 
-  <label>Deaths today</label>
-  <input type="number" id="deaths">
+function desc(x) {
+  if (x.t === "egg") {
+    var a = x.n - (x.bad || 0), s = (x.sold || 0) * TR(), b = birdsOn(x.d);
+    return ["Collected " + trays(x.n),
+      "Broken eggs: " + (x.bad || 0) + "<br>After broken eggs: " + trays(a) +
+      "<br>Sold: " + trays(s) + (x.price ? " at " + money(x.price) + " a tray" : "") +
+      "<br>Left after sale: " + trays(a - s) + (b > 0 ? "<br>Laying rate: " + (x.n / b * 100).toFixed(1) + "%" : "")];
+  }
+  if (x.t === "stock") return ["+" + x.n + " birds added", esc(x.note)];
+  if (x.t === "loss") return ["-" + x.n + " birds " + x.why.toLowerCase(), esc(x.note)];
+  if (x.t === "cost") return ['<span class="neg">-' + money(x.amt) + "</span> " + esc(x.what), ""];
+  if (x.t === "sale") return ['<span class="pos">+' + money(x.amt) + "</span> " + esc(x.what), x.q + " x " + money(x.p)];
+  return [esc(x.what), (x.next ? "Next due " + x.next : "") + (x.note ? (x.next ? "<br>" : "") + esc(x.note) : "")];
+}
+function line(x, withDate) {
+  var d = desc(x);
+  return item(d[0], (withDate ? x.d + (d[1] ? "<br>" : "") : "") + d[1], x.id);
+}
+function list(arr, withDate) {
+  return arr.length ? "<ul>" + arr.slice(0, 20).map(function (x) { return line(x, withDate); }).join("") + "</ul>" : '<p class="empty">Nothing recorded yet.</p>';
+}
 
-  <label>Eggs collected today</label>
-  <input type="number" id="eggs">
+var GROUPS = { eggs: ["egg"], flock: ["stock", "loss"], money: ["cost", "sale"], health: ["health"] };
 
-  <button id="calcBtn">Calculate</button>
+var views = {
+  home: function () {
+    var td = today(), mo = td.slice(0, 7), b = birdsOn(td);
+    var er = ofType("egg").filter(function (x) { return x.d === td; })[0];
+    var eg = er ? er.n : 0, rate = b > 0 ? eg / b * 100 : 0;
+    var inc = sum(ofType("sale").filter(function (x) { return x.d.slice(0, 7) === mo; }), function (x) { return x.amt; });
+    var exp = sum(ofType("cost").filter(function (x) { return x.d.slice(0, 7) === mo; }), function (x) { return x.amt; });
+    var soon = plus(td, 7);
+    var due = ofType("health").filter(function (x) { return x.next && x.next <= soon; })
+      .sort(function (a, c) { return a.next < c.next ? -1 : 1; });
+    var h = "<h2>Today</h2>";
+    h += '<p class="big">' + rate.toFixed(1) + "<small>% laying rate</small></p>";
+    h += '<div class="bar"><i style="width:' + Math.min(rate, 100) + '%"></i></div>';
+    h += row("Birds now", b) + row("Eggs collected today", er ? trays(eg) : "none yet");
+    if (er) h += row("Left after sale", trays(eg - (er.bad || 0) - (er.sold || 0) * TR()));
+    if (due.length) {
+      h += "<h3>Health reminders</h3>";
+      due.forEach(function (x) {
+        h += '<div class="warn"><span><b>' + esc(x.what) + "</b><br>" + (x.next < td ? "Overdue since " : "Due ") + x.next +
+          "</span><button onclick=\"done('" + x.id + "')\">Done</button></div>";
+      });
+    }
+    h += "<h3>This month</h3>";
+    h += row("Money earned", money(inc), "pos") + row("Money spent", money(exp), "neg");
+    h += row("Profit", money(inc - exp), inc - exp >= 0 ? "pos" : "neg");
+    return h;
+  },
+  flock: function () {
+    var h = "<h2>Flock</h2>" + row("Birds now", birdsOn(today()));
+    h += '<label>What happened?</label><select id="fk"><option value="stock">Birds added</option><option>Died</option><option>Sold</option><option>Culled</option></select>';
+    h += '<div class="two"><div><label>How many</label><input type="number" id="fn" inputmode="numeric" min="1"></div><div>' + dateField("fd") + "</div></div>";
+    h += '<label>Note (optional)</label><input type="text" id="fx" placeholder="e.g. bought from supplier">';
+    h += '<button class="btn" onclick="saveFlock()">Save</button><h3>Recent</h3>';
+    return h + list(db.r.filter(function (x) { return x.t === "stock" || x.t === "loss"; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; }), true);
+  },
+  eggs: function () {
+    var h = "<h2>Eggs</h2>" + row("Birds now", birdsOn(today())) + dateField("ed");
+    h += '<div class="two"><div><label>Trays collected</label><input type="number" id="et" inputmode="numeric" min="0" oninput="pv()"></div>';
+    h += '<div><label>Extra loose eggs</label><input type="number" id="ex" inputmode="numeric" min="0" oninput="pv()"></div></div>';
+    h += '<div class="two"><div><label>Broken eggs</label><input type="number" id="eb" inputmode="numeric" min="0" oninput="pv()"></div>';
+    h += '<div><label>Trays sold</label><input type="number" id="es" inputmode="numeric" min="0" oninput="pv()"></div></div>';
+    h += '<label>Price per tray (optional, adds to Money)</label><input type="number" id="ep" inputmode="numeric" min="0">';
+    h += '<div class="pv" id="pv"></div>';
+    h += '<p class="note">One record per day. Saving again for the same day replaces it. A tray is ' + TR() + " eggs.</p>";
+    h += '<button class="btn" onclick="saveEggs()">Save eggs</button><h3>Recent</h3>';
+    return h + list(ofType("egg"), true);
+  },
+  money: function () {
+    var c = db.s.cur;
+    var h = '<h2>Money</h2><h3 style="margin-top:6px;border:0;padding:0">Add an expense</h3>';
+    h += '<label>What for</label><select id="cw"><option>Feed</option><option>Medicine and vaccines</option><option>Chicks or birds</option><option>Labour</option><option>Water and power</option><option>Other</option></select>';
+    h += '<div class="two"><div><label>Amount (' + esc(c) + ')</label><input type="number" id="ca" inputmode="numeric" min="0"></div><div>' + dateField("cd") + "</div></div>";
+    h += '<button class="btn" onclick="saveCost()">Save expense</button><h3>Add a sale</h3>';
+    h += '<label>What was sold</label><select id="sw"><option>Eggs (trays)</option><option>Birds</option><option>Manure or other</option></select>';
+    h += '<div class="two"><div><label>Quantity</label><input type="number" id="sq" inputmode="numeric" min="0"></div><div><label>Price each (' + esc(c) + ')</label><input type="number" id="sp" inputmode="numeric" min="0"></div></div>';
+    h += dateField("sd") + '<button class="btn" onclick="saveSale()">Save sale</button><h3>Recent</h3>';
+    return h + list(db.r.filter(function (x) { return x.t === "cost" || x.t === "sale"; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; }), true);
+  },
+  health: function () {
+    var h = "<h2>Health</h2>";
+    h += '<label>Vaccine or treatment</label><input type="text" id="hw" placeholder="e.g. Newcastle vaccine">';
+    h += '<div class="two"><div>' + dateField("hd") + '</div><div><label>Next due (optional)</label><input type="date" id="hn"></div></div>';
+    h += '<label>Note (optional)</label><input type="text" id="hx" placeholder="e.g. whole flock, 2 vials">';
+    h += '<button class="btn" onclick="saveHealth()">Save</button><h3>Recent</h3>';
+    return h + list(ofType("health"), true);
+  },
+  history: function () {
+    var all = db.r.filter(function (x) { return hf === "all" || GROUPS[hf].indexOf(x.t) > -1; });
+    var days = {};
+    all.forEach(function (x) { (days[x.d] = days[x.d] || []).push(x); });
+    var keys = Object.keys(days).sort().reverse(), shown = histAll ? keys : keys.slice(0, 30);
+    var h = "<h2>History</h2>" + '<label>Show</label><select onchange="hf=this.value;render()">';
+    [["all", "Everything"], ["eggs", "Eggs"], ["flock", "Flock"], ["money", "Money"], ["health", "Health"]].forEach(function (o) {
+      h += '<option value="' + o[0] + '"' + (hf === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    });
+    h += "</select>";
+    if (!keys.length) return h + '<p class="empty">No records yet. Everything you save appears here, day by day.</p>';
+    shown.forEach(function (k) {
+      var recs = days[k];
+      var eg = sum(recs.filter(function (x) { return x.t === "egg"; }), function (x) { return x.n; });
+      var inc = sum(recs.filter(function (x) { return x.t === "sale"; }), function (x) { return x.amt; });
+      var exp = sum(recs.filter(function (x) { return x.t === "cost"; }), function (x) { return x.amt; });
+      h += '<div class="day">' + nice(k) + "</div>";
+      if (eg) h += row("Eggs collected", trays(eg));
+      if (inc) h += row("Earned", money(inc), "pos");
+      if (exp) h += row("Spent", money(exp), "neg");
+      h += "<ul>" + recs.map(function (x) { return line(x, false); }).join("") + "</ul>";
+    });
+    if (!histAll && keys.length > 30) h += '<button class="btn alt" onclick="histAll=true;render()">Show older days</button>';
+    return h;
+  },
+  settings: function () {
+    var s = db.s;
+    var h = "<h2>Settings</h2>";
+    h += '<label>Farm name</label><input type="text" id="sn" value="' + esc(s.name) + '">';
+    h += '<div class="two"><div><label>Currency</label><input type="text" id="sc" value="' + esc(s.cur) + '"></div>';
+    h += '<div><label>Eggs in one tray</label><input type="number" id="st" inputmode="numeric" min="1" value="' + s.tray + '"></div></div>';
+    h += '<button class="btn" onclick="saveSettings()">Save settings</button>';
+    h += "<h3>Your data</h3>";
+    h += '<p class="note" style="margin-top:0">' + db.r.length + " records saved in this app.</p>";
+    h += '<button class="btn alt" onclick="backup()">Save backup file</button>';
+    h += '<button class="btn alt" onclick="$(\'rf\').click()">Restore from backup</button>';
+    return h;
+  },
+  help: function () {
+    return "<h2>Help</h2>" +
+      "<h3 style=\"margin-top:6px;border:0;padding:0\">Install as an app</h3>" +
+      '<p class="note">Open the menu (the three dots) and tap Install app. Or in Chrome tap the three dots, then Install app or Add to Home screen. It then opens full screen with its own icon.</p>' +
+      "<h3>Where your records are kept</h3>" +
+      '<p class="note">Every record is saved inside this app on this phone, and nothing is sent anywhere. Clearing Chrome data or uninstalling the app can erase it, so use Save backup file now and then and keep the file safe.</p>' +
+      "<h3>Eggs and trays</h3>" +
+      '<p class="note">Trays are shown as, for example, 3 trays and 5 eggs. After broken eggs and after sales are worked out for you. Change the eggs in one tray under Settings.</p>';
+  }
+};
 
-  <div id="result"></div>
-
-  <script src="app.js"></script>
-</body>
-</html>
-  <h2>Past records</h2>
-  <div id="history"></div>
+function pv() {
+  var T = TR(), total = num("et") * T + num("ex"), after = total - num("eb"), sold = num("es") * T;
+  $("pv").innerHTML = row("Collected", trays(total)) + row("After broken eggs", trays(after)) +
+    row("Sold", trays(sold)) + row("Left after sale", trays(after - sold), after - sold < 0 ? "neg" : "");
+}
+function saveFlock() {
+  var n = num("fn"), d = $("fd").value || today(), k = $("fk").value;
+  if (n <= 0) { alert("Enter how many birds."); return; }
+  if (k === "stock") { add({ t: "stock", d: d, n: n, note: $("fx").value }); return; }
+  if (n > birdsOn(d)) { alert("That is more than the birds you have (" + birdsOn(d) + ")."); return; }
+  add({ t: "loss", d: d, n: n, why: k, note: $("fx").value });
+}
+function saveEggs() {
+  var T = TR(), d = $("ed").value || today(), total = num("et") * T + num("ex"), bad = num("eb"), sold = num("es"), price = num("ep");
+  if (total <= 0) { alert("Enter the trays collected."); return; }
+  if (bad > total) { alert("Broken eggs cannot be more than the eggs collected."); return; }
+  if (sold * T > total - bad && !confirm("You sold more than the eggs left after broken eggs. Save anyway?")) return;
+  if (birdsOn(d) <= 0 && !confirm("No birds are recorded yet, so the laying rate cannot be worked out. Save anyway?")) return;
+  db.r = db.r.filter(function (x) { return !(x.t === "egg" && x.d === d) && !(x.t === "sale" && x.egg === d); });
+  push({ t: "egg", d: d, n: total, bad: bad, sold: sold, price: price });
+  if (sold > 0 && price > 0) push({ t: "sale", d: d, what: "Eggs (trays)", q: sold, p: price, amt: sold * price, egg: d });
+  save(); render();
+}
+function saveCost() {
+  var a = num("ca");
+  if (a <= 0) { alert("Enter the amount."); return; }
+  add({ t: "cost", d: $("cd").value || today(), what: $("cw").value, amt: a });
+}
+function saveSale() {
+  var q = num("sq"), pr = num("sp");
+  if (q <= 0 || pr <= 0) { alert("Enter the quantity and the price each."); return; }
+  add({ t: "sale", d: $("sd").value || today(), what: $("sw").value, q: q, p: pr, amt: q * pr });
+}
+function saveHealth() {
+  var w = $("hw").value.trim();
+  if (!w) { alert("Enter the vaccine or treatment."); return; }
+  add({ t: "health", d: $("hd").value || today(), what: w, next: $("hn").value, note: $("hx").value });
+}
+function saveSettings() {
+  db.s.name = $("sn").value.trim() || "My farm";
+  db.s.cur = $("sc").value.trim() || "UGX";
+  db.s.tray = Math.max(1, Math.round(num("st")) || 30);
+  save(); go("home");
+}
+function bac
+  
+  
