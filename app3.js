@@ -211,4 +211,4 @@ document.addEventListener("visibilitychange", function () {
   else if (secOn() && !locked && lockT && Date.now() - lockT > 120000) lockNow();
 });
 if (secOn()) { locked = true; showLock(""); }
-      
+  
