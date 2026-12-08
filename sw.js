@@ -1,5 +1,5 @@
-var CACHE = "my-farm-v2";
-var FILES = ["./", "index.html", "manifest.json"];
+var CACHE = "my-farm-v4";
+var FILES = ["./", "index.html", "style.css", "app.js", "app2.js", "app3.js", "app4.js", "manifest.json"];
 
 self.addEventListener("install", function (e) {
   self.skipWaiting();
@@ -26,3 +26,4 @@ self.addEventListener("fetch", function (e) {
     })
   );
 });
+        
