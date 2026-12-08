@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#b45309">
 <link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My farm">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+window.onerror = function (m, s, l) {
+  var d = document.getElementById("err");
+  if (!d) { d = document.createElement("div"); d.id = "err"; document.body.appendChild(d); }
+  d.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:999;background:#b42318;color:#fff;padding:10px;font:14px sans-serif";
+  d.textContent = "Error: " + m + " (" + String(s).split("/").pop() + ":" + l + ")";
+};
+</script>
 <link rel="stylesheet" href="style.css">
 <style>
 .menu{max-height:75vh;overflow:auto}
@@ -46,5 +59,18 @@ details li{display:list-item;border:0;padding:3px 0}
 <script src="app2.js"></script>
 <script src="app3.js"></script>
 <script src="app4.js"></script>
+<script>
+(function () {
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var st = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  var seen = false; try { seen = localStorage.getItem("myfarm.tip") === "1"; } catch (e) {}
+  if (!ios || st || seen) return;
+  var b = document.createElement("div");
+  b.style.cssText = "position:fixed;left:8px;right:8px;bottom:84px;z-index:50;background:#2b1d12;color:#fff;border-radius:10px;padding:12px 40px 12px 12px;font:14px/1.4 sans-serif";
+  b.innerHTML = "To install on iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.<span id='tipx' style='position:absolute;right:12px;top:8px;font-size:22px'>&times;</span>";
+  document.body.appendChild(b);
+  document.getElementById("tipx").onclick = function () { b.parentNode.removeChild(b); try { localStorage.setItem("myfarm.tip", "1"); } catch (e) {} };
+})();
+</script>
 </body>
 </html>
